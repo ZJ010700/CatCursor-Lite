@@ -1,0 +1,166 @@
+[
+  {
+    "name": "USER32.dll",
+    "items": [
+      "AppendMenuW",
+      "CallNextHookEx",
+      "CopyIcon",
+      "CreateIconIndirect",
+      "CreatePopupMenu",
+      "CreateWindowExW",
+      "DefWindowProcW",
+      "DestroyCursor",
+      "DestroyMenu",
+      "DestroyWindow",
+      "DispatchMessageW",
+      "EqualRect",
+      "FindWindowW",
+      "GetAsyncKeyState",
+      "GetCursorPos",
+      "GetDpiForWindow",
+      "GetMonitorInfoW",
+      "GetSystemMetrics",
+      "KillTimer",
+      "LoadIconW",
+      "MessageBoxW",
+      "MonitorFromPoint",
+      "MsgWaitForMultipleObjects",
+      "PeekMessageW",
+      "PostMessageW",
+      "PostQuitMessage",
+      "PtInRect",
+      "RegisterClassW",
+      "RegisterWindowMessageW",
+      "SendMessageW",
+      "SetForegroundWindow",
+      "SetLayeredWindowAttributes",
+      "SetSystemCursor",
+      "SetTimer",
+      "SetWindowPos",
+      "SetWindowsHookExW",
+      "ShowWindow",
+      "SystemParametersInfoW",
+      "TrackPopupMenu",
+      "TranslateMessage",
+      "UnhookWindowsHookEx",
+      "WindowFromPoint"
+    ]
+  },
+  {
+    "name": "api-ms-win-crt-private-l1-1-0.dll",
+    "items": [
+      "memcmp"
+    ]
+  },
+  {
+    "name": "api-ms-win-crt-string-l1-1-0.dll",
+    "items": [
+      "memset",
+      "strcspn",
+      "wcscat",
+      "wcscmp",
+      "wcscpy",
+      "wcslen",
+      "wcsncmp",
+      "wcsncpy"
+    ]
+  },
+  {
+    "name": "api-ms-win-crt-convert-l1-1-0.dll",
+    "items": [
+      "atoi",
+      "wcstoul"
+    ]
+  },
+  {
+    "name": "ole32.dll",
+    "items": [
+      "CLSIDFromString",
+      "CoInitializeEx",
+      "CoTaskMemFree",
+      "CoUninitialize"
+    ]
+  },
+  {
+    "name": "KERNEL32.dll",
+    "items": [
+      "CloseHandle",
+      "CreateDirectoryW",
+      "CreateEventW",
+      "CreateFileW",
+      "CreateMutexW",
+      "CreateProcessW",
+      "ExitProcess",
+      "FindResourceW",
+      "GetCommandLineW",
+      "GetCurrentProcessId",
+      "GetFileSize",
+      "GetLastError",
+      "GetModuleFileNameW",
+      "GetModuleHandleW",
+      "GetProcAddress",
+      "LoadLibraryExW",
+      "LoadResource",
+      "LocalFree",
+      "LockResource",
+      "MultiByteToWideChar",
+      "OpenEventW",
+      "OpenProcess",
+      "ReadFile",
+      "ResetEvent",
+      "SetEvent",
+      "SizeofResource",
+      "WaitForSingleObject",
+      "WideCharToMultiByte",
+      "WriteFile"
+    ]
+  },
+  {
+    "name": "api-ms-win-crt-heap-l1-1-0.dll",
+    "items": [
+      "calloc",
+      "free",
+      "malloc"
+    ]
+  },
+  {
+    "name": "api-ms-win-crt-stdio-l1-1-0.dll",
+    "items": [
+      "__stdio_common_vswprintf",
+      "_wfopen",
+      "fclose",
+      "fgets",
+      "fputs",
+      "fwrite"
+    ]
+  },
+  {
+    "name": "api-ms-win-crt-math-l1-1-0.dll",
+    "items": [
+      "hypot"
+    ]
+  },
+  {
+    "name": "SHELL32.dll",
+    "items": [
+      "CommandLineToArgvW",
+      "SHGetFolderPathW",
+      "ShellExecuteW",
+      "Shell_NotifyIconW"
+    ]
+  },
+  {
+    "name": "dcomp.dll",
+    "items": [
+      "DCompositionCreateDevice2"
+    ]
+  },
+  {
+    "name": "GDI32.dll",
+    "items": [
+      "CreateBitmap",
+      "CreateDIBSection",
+      "DeleteObject"
+    ]
+  }
+]

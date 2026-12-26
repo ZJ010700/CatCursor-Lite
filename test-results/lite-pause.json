@@ -1,0 +1,8 @@
+{
+  "version": "lite-pause",
+  "seconds": 4,
+  "processes": 2,
+  "cpuPercent": 0.0,
+  "privateMiB": 4.6,
+  "logical": 32
+}

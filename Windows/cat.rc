@@ -1,0 +1,5 @@
+1 24 "app.manifest"
+101 ICON "../Assets/AppIcon.ico"
+102 RCDATA "WebView2Loader.dll"
+103 RCDATA "../dist/index.html"
+104 RCDATA "../dist/credits.txt"

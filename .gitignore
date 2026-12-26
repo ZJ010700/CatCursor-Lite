@@ -1,0 +1,10 @@
+/dist/
+/.zig-cache/
+/.vs/
+*.exe
+*.obj
+*.pdb
+*.res
+*.zip
+Thumbs.db
+.DS_Store

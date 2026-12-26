@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>猫猫光标 · 离线试玩</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fbf8ef;color:#30332e;font:15px 'Microsoft YaHei UI',sans-serif;overflow:hidden;user-select:none}
+main{height:100dvh;display:flex;flex-direction:column;padding:0 clamp(14px,4vw,78px);max-width:1680px;margin:auto}
+header,footer,nav,.brand,.choices,button{display:flex;align-items:center}
+header,footer{justify-content:space-between;gap:8px}
+header{padding:clamp(12px,3.5vh,32px) 0}
+.brand{gap:12px;font-size:23px;font-weight:800;letter-spacing:1px}
+small{font-size:13px;color:#686b60;letter-spacing:.5px}
+button{background:none;font:inherit;cursor:pointer;border:0;color:inherit;border-radius:100px;padding:10px 16px;justify-content:center;gap:8px;white-space:nowrap}
+button:hover{background:#e9e9dd}button[aria-pressed=true]{background:#303530;color:white}
+button:focus-visible{outline:3px solid #de8833}button i{background:var(--c);width:13px;height:13px;border-radius:50%;border:1px solid #ffffff99}
+header button{background:#fffdf8;border:1px solid #d6d6ca;font-size:14px}
+#field{flex:1;overflow:hidden;min-height:0;position:relative;touch-action:none;isolation:isolate;cursor:none;border-radius:28px;box-shadow:inset 0 0 0 1px #cfdccc;background:radial-gradient(#b7cbbd88 1.1px,transparent 1.2px) center/23px 23px,#e4efdf}
+#field>*{position:absolute;pointer-events:none}canvas{width:300px;height:300px;top:0;left:0;z-index:3}
+#dot{border-radius:50%;width:12px;height:12px;color:#fa3025;background:currentColor;border:2px solid white;box-shadow:0 0 0 6px #ff615920,0 0 15px currentColor;transform:translate(-50%,-50%);z-index:4}
+#guide{left:0;right:0;top:12%;text-align:center;transition:opacity .35s}
+h1{font-size:clamp(23px,3.2vw,45px);letter-spacing:.04em;margin:0 0 9px;font-weight:800}
+p{margin:0;line-height:1.7;color:#56695c}
+#plant{bottom:0;left:1%;width:clamp(85px,15%,210px)}
+#rug{bottom:5%;right:3%;width:clamp(96px,20%,290px)}
+nav{justify-content:center;gap:clamp(12px,3vw,46px);padding:22px 0}
+.choices{gap:3px;background:#eeeee4;padding:4px;border-radius:26px}
+label{display:flex;align-items:center;gap:12px;color:#65685d;font-size:14px}
+.choices{color:#343833}
+footer{padding:16px 0 20px;border-top:1px solid #ddded3;font-size:13px;color:#676b61}
+footer a{color:inherit;text-decoration-thickness:1px;text-underline-offset:4px}
+@media(max-width:850px){label>span{display:none}nav{gap:9px}button{padding:9px 13px}.brand{font-size:20px}.brand small,footer span:last-child{display:none}}
+@media(max-width:630px){nav{flex-wrap:wrap;padding:12px 0}button{font-size:13px;padding:8px 11px}#guide{top:10%;padding:0 12px}p{font-size:13px}footer{font-size:12px;padding:12px 0}.brand{gap:7px}header button{font-size:13px}#plant,#rug{width:80px}}
+@media(max-height:540px){footer,#guide,#plant,#rug{display:none}nav,header{padding:6px 0}}
+</style>
+<main>
+<header><div class="brand"><svg viewBox="0 0 48 44" width="43" height="40" aria-hidden="true"><path fill="#242622" d="M4 21Q2 1 6 2L18 10Q24 8 30 10L42 2Q46 1 44 21C51 50-3 50 4 21Z"/><g fill="#f5bf49"><ellipse cx="16" cy="25" rx="4.2" ry="5"/><ellipse cx="32" cy="25" rx="4.2" ry="5"/></g></svg>猫猫光标<small>离线试玩</small></div><button id="pause">暂停动画</button></header>
+<section id="field" aria-label="小猫互动区">
+<div id="guide"><h1>来，追光点！</h1><p>移动鼠标逗逗它，单击让它挥爪，按住左键拖出毛线球。</p></div>
+<svg id="plant" viewBox="0 0 200 223" fill="none" aria-hidden="true">
+<ellipse cx="98" cy="209" rx="82" ry="10" fill="#95b79d" opacity=".35"/>
+<path fill="#759e75" d="M94 136Q33 55 77 10Q120 43 94 136M98 144Q97 55 171 48Q185 113 98 144"/>
+<path fill="#95b47b" d="M95 145Q11 149 10 74Q66 71 95 145M95 140Q82 60 135 21Q156 74 95 140"/>
+<path d="M96 153Q95 102 78 38M92 152Q75 118 32 92M94 152Q110 86 127 51M100 149Q113 115 152 78" stroke="#557d5b" stroke-width="3.2" stroke-linecap="round"/>
+<path fill="#d78255" d="M48 143H143L130 201Q129 212 96 212T61 201Z"/><path fill="#ec9d6f" d="M41 135Q41 129 48 129H143Q150 129 150 135V148Q150 153 143 153H48Q41 153 41 146Z"/>
+<path stroke="#ffe4b9" stroke-width="4" d="M60 173L72 184L84 173L96 184L108 173L120 184L132 173"/>
+</svg>
+<svg id="rug" viewBox="0 0 280 150" aria-hidden="true">
+<g transform="rotate(-9 140 75)"><rect x="10" y="31" width="260" height="92" rx="40" fill="#acb995" opacity=".45"/><rect x="10" y="23" width="260" height="92" rx="40" fill="#e8b854"/><rect x="21" y="31" width="238" height="75" rx="34" fill="#f9d880" stroke="#fff2ca" stroke-width="3" stroke-dasharray="7 5"/>
+<path d="M62 70Q84 48 104 72T145 72T186 72T224 72" stroke="#ecbb60" stroke-width="7" stroke-linecap="round" fill="none"/></g></svg>
+<canvas></canvas><div id="dot"></div>
+</section>
+<nav aria-label="试玩选项">
+<label><span>花色</span><div class="choices" data-k="coat"><button data-v="black"><i style="--c:#161815"></i>黑猫</button><button data-v="orange"><i style="--c:#ea8d38"></i>橘猫</button></div></label>
+<label><span>大小</span><div class="choices" data-k="size"><button data-v="0.55">小</button><button data-v="0.78">中</button><button data-v="1.16">大</button></div></label>
+<label><span>指针</span><div class="choices" data-k="mode"><button data-v="red"><i style="--c:#ff4737"></i>红</button><button data-v="blue"><i style="--c:#2386ff"></i>蓝</button><button data-v="system">系统</button></div></label>
+</nav>
+<footer><span>这里只在页面内生效。打开「猫猫光标.exe」让小猫跟到桌面。</span><span>动画来自 <a href="https://github.com/SpaceX-Vision/CatCursor">SpaceX-Vision / CatCursor</a> · MIT</span></footer>
+</main>
+<script>
+// EMBED
+</script>
+<script>
+const field=document.querySelector('#field'),dot=document.querySelector('#dot'),guide=document.querySelector('#guide'),pause=document.querySelector('#pause');
+let options={coat:'black',size:'1.16',mode:'red'},x=0,y=0,startPoint=null,paused=false;
+function send(action='',dx=0,dy=0){
+  if(paused)return;
+  input(x,y,options.coat,+options.size,action,dx,dy);
+  dot.hidden=held||options.mode==='system';
+  dot.style.left=x+'px';dot.style.top=y+'px';
+  dot.style.color=options.mode==='blue'?'#2386ff':'#fa3025';
+  field.style.cursor=options.mode==='system'?'default':'none';
+}
+function refresh(){
+  for(const b of document.querySelectorAll('button[data-v]'))b.setAttribute('aria-pressed',String(options[b.parentNode.dataset.k]===b.dataset.v));
+  send();
+}
+function locate(e){
+  const r=field.getBoundingClientRect();
+  x=Math.min(field.clientWidth-2,Math.max(2,e.clientX-r.left));
+  y=Math.min(field.clientHeight-2,Math.max(2,e.clientY-r.top));
+  guide.style.opacity=y<field.clientHeight*.39?0:1;
+}
+function up(){startPoint=null;if(held)send('drop')}
+field.onpointermove=e=>{
+  locate(e);
+  if(startPoint&&!(e.buttons&1))up();
+  send(startPoint&&!held&&Math.hypot(x-startPoint.x,y-startPoint.y)>=3?'drag':'');
+};
+field.onpointerdown=e=>{
+  if(paused)return;
+  e.preventDefault();locate(e);
+  if(e.button===0){startPoint={x,y};field.setPointerCapture(e.pointerId)}
+  send(['left','both','right'][e.button]||'');
+};
+field.onpointerup=field.onpointercancel=field.onlostpointercapture=window.onblur=up;
+field.onpointerleave=()=>{guide.style.opacity=1};
+field.oncontextmenu=e=>e.preventDefault();
+field.onwheel=e=>{e.preventDefault();locate(e);send('scroll',e.deltaX,e.deltaY)};
+document.querySelectorAll('button[data-v]').forEach(b=>b.onclick=()=>{options[b.parentNode.dataset.k]=b.dataset.v;refresh()});
+pause.onclick=()=>{
+  paused=!paused;
+  pause.textContent=paused?'继续动画':'暂停动画';
+  if(paused){stopCat();dot.hidden=true;field.style.cursor='default';guide.style.opacity=1;startPoint=null}
+  else refresh();
+};
+function centerCat(){stopCat();x=field.clientWidth*.5;y=field.clientHeight*.61;startPoint=null;refresh()}
+window.addEventListener('resize',centerCat);
+centerCat();
+</script>
+</html>

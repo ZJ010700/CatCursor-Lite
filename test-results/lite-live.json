@@ -1,0 +1,8 @@
+{
+  "version": "lite-live",
+  "seconds": 20,
+  "processes": 8,
+  "cpuPercent": 0.015,
+  "privateMiB": 183.9,
+  "logical": 32
+}

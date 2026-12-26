@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<style>body{margin:0;overflow:hidden}canvas{position:absolute;width:300px;height:300px;pointer-events:none;will-change:transform}</style>
+<canvas></canvas>
+<script>
+const post=s=>chrome.webview.postMessage(s);
+window.webkit={messageHandlers:{status:{postMessage:post}}};
+window.addEventListener('error',e=>post("error "+e.message));
+window.addEventListener('resize',()=>{if(typeof stopCat==='function'){stopCat();post('resize')}});
+chrome.webview.addEventListener('message',e=>{
+ if(e.data==='test'||e.data==='bench')runChecks(e.data).catch(err=>post('error '+err));
+ else if(e.data==='stop')stopCat();
+ else input(...e.data);
+});
+</script>
+<script>/*cat*/</script>
+<script>/*yarn*/</script>
+<script>/*desktop*/</script>
+<script>/*checks*/
+post("ready");
+</script>
+
