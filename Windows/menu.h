@@ -34,9 +34,9 @@ static void popup(){
  sub(L"托盘图标设置");add(83,L"默认猫咪",iconMode==0);add(84,L"跟随光点颜色",iconMode==1);add(85,L"自定义 ICO 文件…",iconMode==2);
  current=m;add(11,L"使用说明与许可");add(0,L"");
  add(10,manualPause?L"恢复猫猫光标":L"暂停并恢复系统指针");add(12,L"退出");
- POINT pt;GetCursorPos(&pt);SetForegroundWindow(win);
- int cmd=TrackPopupMenu(m,TPM_RIGHTBUTTON|TPM_RETURNCMD|TPM_NONOTIFY,pt.x,pt.y,0,win,nullptr);
- PostMessage(win,WM_NULL,0,0);DestroyMenu(m);
+ POINT pt;GetCursorPos(&pt);SetForegroundWindow(menuOwner);
+ int cmd=TrackPopupMenu(m,TPM_RIGHTBUTTON|TPM_RETURNCMD|TPM_NONOTIFY,pt.x,pt.y,0,menuOwner,nullptr);
+ PostMessage(menuOwner,WM_NULL,0,0);DestroyMenu(m);
  menuOpen=false;
  if(cmd<=0||closing)return;
  if(cmd==12){PostMessage(win,WM_CLOSE,0,0);return;}

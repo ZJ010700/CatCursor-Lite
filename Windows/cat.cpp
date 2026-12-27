@@ -1,13 +1,13 @@
 #include "app.h"
 
 static const wchar_t *title=L"猫猫光标 · 轻量版",*klass=L"CatCursorPlus.Lite.Window";
-static HWND win;
+static HWND win,menuOwner;
 static HINSTANCE inst;
 static HANDLE parentGuard,active;
 static wchar_t base[MAX_PATH],logFile[MAX_PATH],exe[MAX_PATH],prefs[MAX_PATH];
 static bool captureTest,testing,bench,closing,paused,ready,drawn,orange,dragging,pressed,eco=true,queued;
 static int tint=0,size=78,rc=0;
-static HHOOK hook;
+static bool listening,quitKey;
 static NOTIFYICONDATAW tray={};
 static POINT startPt,prevPt;
 static RECT screen;
@@ -21,7 +21,7 @@ static ICoreWebView2CompositionController *comp;
 static ICoreWebView2 *web;
 static ICoreWebView2_19 *mem;
 static ICoreWebView2Environment3 *env;
-static const UINT TRAY=WM_APP+10,MOVE=WM_APP+11,CLICK=WM_APP+12,TOGGLE=WM_APP+13,SHOWMENU=WM_APP+14,FAIL=WM_APP+15;
+static const UINT TRAY=WM_APP+10,MOVE=WM_APP+11,TOGGLE=WM_APP+13,SHOWMENU=WM_APP+14,FAIL=WM_APP+15;
 static wchar_t err[512];
 static void fail(const wchar_t *s,HRESULT hr=0){
  if(closing||err[0])return;
@@ -129,6 +129,35 @@ static bool startGuard(){
  bool ok=WaitForSingleObject(started,6000)==WAIT_OBJECT_0;CloseHandle(started);return ok;
 }
 
+// WebView2 composition may leave a separate layered surface directly above
+// Explorer. The host's WS_EX_TRANSPARENT does not propagate to that HWND.
+static UINT32 browserPid;
+static HWND backing;
+static bool ownedByBrowser(HWND h){
+ DWORD pid=0;
+ return h&&browserPid&&GetWindowThreadProcessId(h,&pid)&&pid==browserPid;
+}
+static BOOL CALLBACK protectSurface(HWND h,LPARAM){
+ if(!ownedByBrowser(h))return TRUE;
+ wchar_t name[64]={};
+ if(!GetClassNameW(h,name,64)||wcscmp(name,L"Chrome_WidgetWin_1"))return TRUE;
+ LONG style=GetWindowLongW(h,GWL_EXSTYLE);
+ const LONG surface=WS_EX_NOACTIVATE|WS_EX_LAYERED|WS_EX_TOOLWINDOW;
+ if((style&surface)!=surface)return TRUE;
+ if(!(style&WS_EX_TRANSPARENT)){
+   SetWindowLongW(h,GWL_EXSTYLE,style|WS_EX_TRANSPARENT);
+   if(!(GetWindowLongW(h,GWL_EXSTYLE)&WS_EX_TRANSPARENT))return FALSE;
+ }
+ backing=h;
+ return TRUE;
+}
+static bool protectDesktop(){
+ if(!browserPid||paused||closing)return true;
+ if(ownedByBrowser(backing)&&(GetWindowLongW(backing,GWL_EXSTYLE)&WS_EX_TRANSPARENT))return true;
+ backing=nullptr;
+ if(EnumWindows(protectSurface,0))return true;
+ fail(L"无法启用桌面鼠标穿透");return false;
+}
 static void layout(bool force=false){
  POINT pt;GetCursorPos(&pt);MONITORINFO mi={sizeof(mi)};
  if(!GetMonitorInfoW(MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST),&mi))return;
@@ -138,6 +167,7 @@ static void layout(bool force=false){
  SetWindowPos(win,HWND_TOPMOST,screen.left,screen.top,w,h,SWP_NOACTIVATE|(paused?SWP_HIDEWINDOW:SWP_SHOWWINDOW));
  dpi=GetDpiForWindow(win);if(!dpi)dpi=96;
  if(ctl){ctl->put_Bounds({0,0,w,h});ctl->NotifyParentWindowPositionChanged();}
+ protectDesktop();
 }
 static void send(POINT p,const wchar_t *action=L"",int dx=0,int dy=0){
  if(!web||paused||!ready||closing)return;
@@ -164,16 +194,12 @@ static void move(){
  }
  if(p.x!=prevPt.x||p.y!=prevPt.y)send(p);
 }
-static LRESULT CALLBACK mouse(int n,WPARAM m,LPARAM l){
- if(n>=0&&!paused&&ready&&!closing&&!widgetDrag){
-   if(m==WM_MOUSEMOVE){
-     if(!queued)queued=PostMessage(win,MOVE,0,0);
-   }else if(m==WM_LBUTTONDOWN||m==WM_LBUTTONUP||m==WM_RBUTTONDOWN||m==WM_MBUTTONDOWN||m==WM_MOUSEWHEEL||m==WM_MOUSEHWHEEL){
-     auto data=(MSLLHOOKSTRUCT*)l;
-     PostMessage(win,CLICK,m,(short)HIWORD(data->mouseData));
-   }
- }
- return CallNextHookEx(nullptr,n,m,l);
+// Subscribe to a copy of mouse input. Never intercept the desktop's clicks.
+static void listen(bool enable){
+ if(testing||enable==listening)return;
+ RAWINPUTDEVICE d={1,2,enable?DWORD(RIDEV_INPUTSINK):DWORD(RIDEV_REMOVE),enable?win:nullptr};
+ if(RegisterRawInputDevices(&d,1,sizeof(d)))listening=enable;
+ else if(enable)fail(L"无法接收鼠标事件");
 }
 static void input(WPARAM m,int delta){
  if(paused||!ready||widgetDrag)return;
@@ -187,7 +213,22 @@ static void input(WPARAM m,int delta){
  case WM_MOUSEHWHEEL:send(p,L"scroll",delta);break;
  }
 }
+static void rawMouse(LPARAM l){
+ if(!listening||paused||!ready||closing||widgetDrag||menuOpen)return;
+ RAWINPUT data={};UINT n=sizeof(data);
+ if(GetRawInputData((HRAWINPUT)l,RID_INPUT,&data,&n,sizeof(RAWINPUTHEADER))==UINT(-1)||data.header.dwType!=RIM_TYPEMOUSE)return;
+ const RAWMOUSE &m=data.data.mouse;
+ if(!queued&&(m.lLastX||m.lLastY||m.usFlags&MOUSE_MOVE_ABSOLUTE))queued=PostMessage(win,MOVE,0,0);
+ auto f=m.usButtonFlags;
+ if(f&RI_MOUSE_LEFT_BUTTON_DOWN)input(WM_LBUTTONDOWN,0);
+ if(f&RI_MOUSE_LEFT_BUTTON_UP)input(WM_LBUTTONUP,0);
+ if(f&RI_MOUSE_RIGHT_BUTTON_DOWN)input(WM_RBUTTONDOWN,0);
+ if(f&RI_MOUSE_MIDDLE_BUTTON_DOWN)input(WM_MBUTTONDOWN,0);
+ if(f&RI_MOUSE_WHEEL)input(WM_MOUSEWHEEL,(short)m.usButtonData);
+ if(f&RI_MOUSE_HWHEEL)input(WM_MOUSEHWHEEL,(short)m.usButtonData);
+}
 static void releaseRenderer(){
+ KillTimer(win,6);browserPid=0;backing=nullptr;
  ready=drawn=false;
  if(ctl)ctl->Close();
  release(mem);release(web);release(ctl);release(comp);release(env);
@@ -201,14 +242,20 @@ static void status(const wchar_t *s){
    if(!testing&&manualPause){PostMessage(win,WM_TIMER,5,0);return;}
    if(testing){web->PostWebMessageAsString(bench?L"bench":L"test");return;}
    if(!paused){
-     if(!hook)hook=SetWindowsHookExW(WH_MOUSE_LL,mouse,inst,0);
-     if(!hook){fail(L"无法接收鼠标事件");return;}
+     listen(true);
      send(p);
    }
  }else if(!wcscmp(s,L"drawn")){
    bool first=!drawn;drawn=true;
-   POINT center={(screen.right+screen.left)/2,(screen.top+screen.bottom)/2};
-   if(WindowFromPoint(center)==win){fail(L"鼠标穿透检测失败");return;}
+   RECT rect={};GetWindowRect(win,&rect);
+   POINT center={(rect.right+rect.left)/2,(rect.top+rect.bottom)/2};
+   const LONG pass=WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE;
+   if(!protectDesktop())return;
+   HWND a=WindowFromPoint(center),b=WindowFromPoint(p);
+   if((GetWindowLongW(win,GWL_EXSTYLE)&pass)!=pass||!(GetWindowLongW(win,GWL_STYLE)&WS_DISABLED)
+       ||a==win||b==win||ownedByBrowser(a)||ownedByBrowser(b)){
+     ShowWindow(win,SW_HIDE);fail(L"鼠标穿透检测失败");return;
+   }
    if(first&&!paused){apply();tip(L"猫猫光标 · 轻量高刷");}
  }else if(!wcscmp(s,L"resize")){
    if(ready&&!paused&&!testing)send(p,dragging?L"drag":L"");
@@ -264,6 +311,7 @@ static void setup(ICoreWebView2CompositionController *c){
  }
  TRY(c->put_RootVisualTarget(root));
  TRY(ctl->get_CoreWebView2(&web));
+ TRY(web->get_BrowserProcessId(&browserPid));
  ICoreWebView2Settings *settings=nullptr;
  TRY(web->get_Settings(&settings));settings->put_AreDevToolsEnabled(FALSE);settings->put_AreDefaultContextMenusEnabled(FALSE);settings->Release();
  web->QueryInterface(guid(L"{6921f954-79b0-437f-a997-c85811897c68}"),(void**)&mem);
@@ -271,6 +319,8 @@ static void setup(ICoreWebView2CompositionController *c){
  static Message message;static Failed failed;
  TRY(web->add_WebMessageReceived(&message,&token));TRY(web->add_ProcessFailed(&failed,&token));
  layout(true);TRY(ctl->put_IsVisible(TRUE));TRY(dev->Commit());
+ if(!protectDesktop())return;
+ SetTimer(win,6,2000,nullptr);
  auto html=textResource(103);
  if(!html){fail(L"动画资源不可用");return;}
  r=web->NavigateToString(html);free(html);TRY(r);
@@ -311,7 +361,7 @@ static void toggle(){
  if(testing||(!paused&&!ready))return;
  if(!paused){
    paused=true;pressed=dragging=queued=false;KillTimer(win,2);
-   if(hook){UnhookWindowsHookEx(hook);hook=nullptr;}
+   listen(false);
    if(!restore()){fail(L"恢复系统指针失败");return;}
    if(web)web->PostWebMessageAsString(L"stop");
    if(ctl)ctl->put_IsVisible(FALSE);
@@ -321,8 +371,7 @@ static void toggle(){
    paused=false;KillTimer(win,3);
    if(!web){begin();return;}
    layout(true);ctl->put_IsVisible(TRUE);drawn=false;
-   hook=SetWindowsHookExW(WH_MOUSE_LL,mouse,inst,0);
-   if(!hook){fail(L"鼠标事件不可用");return;}
+   listen(true);
    POINT p;GetCursorPos(&p);send(p);
  }
 }
@@ -355,16 +404,18 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
    return 0;
  case SHOWMENU:popup();return 0;
  case TOGGLE:manualPause=!manualPause;syncPause();return 0;
- case CLICK:input(w,(int)l);return 0;
+ case WM_INPUT:rawMouse(l);return DefWindowProcW(h,m,w,l);
+ case WM_HOTKEY:if(w==1&&quitKey)PostMessage(h,WM_CLOSE,0,0);return 0;
  case MOVE:queued=false;move();return 0;
  case WM_TIMER:
    if(w==2)move();
    if(w==3){KillTimer(win,3);if(paused)releaseRenderer();}
    if(w==5)syncPause();
+   if(w==6)protectDesktop();
    if(w==4)fail(L"自测超时");
    return 0;
  case FAIL:
-   restore();rc=1;
+   restore();rc=1;ShowWindow(win,SW_HIDE);releaseRenderer();
    if(testing)logText(err);else MessageBoxW(nullptr,err,title,MB_ICONERROR|MB_TOPMOST);
    PostMessage(h,WM_CLOSE,0,0);return 0;
  case WM_QUERYENDSESSION:return TRUE;
@@ -372,7 +423,9 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
  case WM_CLOSE:
    if(!closing){
      closing=true;
-     if(hook)UnhookWindowsHookEx(hook);
+     listen(false);
+     if(quitKey)UnregisterHotKey(h,1);
+     if(menuOwner)DestroyWindow(menuOwner);
      restore();
      if(!testing)Shell_NotifyIconW(NIM_DELETE,&tray);
      if(badge)DestroyWindow(badge);
@@ -393,6 +446,9 @@ static void init(){
    if(badge)SetLayeredWindowAttributes(badge,RGB(1,2,3),255,LWA_COLORKEY);
 
  if(!testing){
+   menuOwner=CreateWindowExW(WS_EX_TOOLWINDOW,L"STATIC",L"",WS_POPUP,0,0,1,1,nullptr,nullptr,inst,nullptr);
+   if(!menuOwner){fail(L"无法创建托盘菜单");return;}
+   quitKey=RegisterHotKey(win,1,MOD_CONTROL|MOD_ALT|MOD_SHIFT|MOD_NOREPEAT,'Q')!=0;
    settings(false);breed=orange?1:0;
    swprintf(ini,MAX_PATH,L"%ls\\companion.ini",base);storeOptions(false);
    tray.cbSize=sizeof(tray);tray.hWnd=win;tray.uID=1;tray.uFlags=NIF_ICON|NIF_MESSAGE|NIF_TIP;
@@ -431,6 +487,9 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
  inst=instance;
  if(!wcsncmp(args,L"--guard ",8))return guard(wcstoul(args+8,nullptr,10));
  if(!wcscmp(args,L"--restore"))return SystemParametersInfoW(SPI_SETCURSORS,0,nullptr,0)?0:1;
+ if(!wcscmp(args,L"--quit")){
+   HWND app=FindWindowW(klass,title);return !app||PostMessage(app,WM_CLOSE,0,0)?0:1;
+ }
  bench=!wcscmp(args,L"--benchmark");testing=bench||!wcscmp(args,L"--self-test");
  HANDLE mutex=CreateMutexW(nullptr,FALSE,testing?L"Local\\CatCursor.Test":L"Local\\CatCursor.Windows");
  if(!mutex||GetLastError()==ERROR_ALREADY_EXISTS){
@@ -445,7 +504,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
  swprintf(prefs,MAX_PATH,L"%ls\\preferences.txt",base);
  if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)))return 1;
  WNDCLASSW wc={};wc.hInstance=inst;wc.lpfnWndProc=proc;wc.lpszClassName=klass;RegisterClassW(&wc);
- win=CreateWindowExW(0x082800A0,klass,title,WS_POPUP,0,0,1,1,nullptr,nullptr,inst,nullptr);
+ win=CreateWindowExW(WS_EX_NOACTIVATE|WS_EX_NOREDIRECTIONBITMAP|WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_TOOLWINDOW,
+   klass,title,WS_POPUP|WS_DISABLED,0,0,1,1,nullptr,nullptr,inst,nullptr);
  if(!win)return 1;
  init();
  MSG msg={};
