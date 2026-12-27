@@ -3,6 +3,7 @@
     "name": "USER32.dll",
     "items": [
       "AppendMenuW",
+      "BeginPaint",
       "CallNextHookEx",
       "CopyIcon",
       "CreateIconIndirect",
@@ -10,20 +11,41 @@
       "CreateWindowExW",
       "DefWindowProcW",
       "DestroyCursor",
+      "DestroyIcon",
       "DestroyMenu",
       "DestroyWindow",
+      "DialogBoxParamW",
       "DispatchMessageW",
+      "DrawIconEx",
+      "DrawTextW",
+      "EndDialog",
+      "EndPaint",
       "EqualRect",
+      "FillRect",
       "FindWindowW",
       "GetAsyncKeyState",
+      "GetClassNameW",
+      "GetClientRect",
       "GetCursorPos",
+      "GetDC",
+      "GetDesktopWindow",
+      "GetDlgItemTextW",
       "GetDpiForWindow",
+      "GetForegroundWindow",
       "GetMonitorInfoW",
+      "GetShellWindow",
       "GetSystemMetrics",
+      "GetWindowLongW",
+      "GetWindowRect",
+      "InvalidateRect",
+      "IsIconic",
       "KillTimer",
+      "LoadCursorW",
       "LoadIconW",
+      "LoadImageW",
       "MessageBoxW",
       "MonitorFromPoint",
+      "MonitorFromWindow",
       "MsgWaitForMultipleObjects",
       "PeekMessageW",
       "PostMessageW",
@@ -31,12 +53,20 @@
       "PtInRect",
       "RegisterClassW",
       "RegisterWindowMessageW",
+      "ReleaseCapture",
+      "ReleaseDC",
+      "SendDlgItemMessageW",
       "SendMessageW",
+      "SetCapture",
+      "SetDlgItemTextW",
       "SetForegroundWindow",
       "SetLayeredWindowAttributes",
       "SetSystemCursor",
       "SetTimer",
+      "SetWindowDisplayAffinity",
+      "SetWindowLongW",
       "SetWindowPos",
+      "SetWindowTextW",
       "SetWindowsHookExW",
       "ShowWindow",
       "SystemParametersInfoW",
@@ -62,7 +92,8 @@
       "wcscpy",
       "wcslen",
       "wcsncmp",
-      "wcsncpy"
+      "wcsncpy",
+      "wcsstr"
     ]
   },
   {
@@ -94,15 +125,19 @@
       "FindResourceW",
       "GetCommandLineW",
       "GetCurrentProcessId",
+      "GetFileAttributesW",
       "GetFileSize",
       "GetLastError",
       "GetModuleFileNameW",
       "GetModuleHandleW",
+      "GetPrivateProfileIntW",
+      "GetPrivateProfileStringW",
       "GetProcAddress",
       "LoadLibraryExW",
       "LoadResource",
       "LocalFree",
       "LockResource",
+      "MulDiv",
       "MultiByteToWideChar",
       "OpenEventW",
       "OpenProcess",
@@ -112,7 +147,8 @@
       "SizeofResource",
       "WaitForSingleObject",
       "WideCharToMultiByte",
-      "WriteFile"
+      "WriteFile",
+      "WritePrivateProfileStringW"
     ]
   },
   {
@@ -160,7 +196,32 @@
     "items": [
       "CreateBitmap",
       "CreateDIBSection",
-      "DeleteObject"
+      "CreateFontW",
+      "CreateSolidBrush",
+      "DeleteObject",
+      "GetStockObject",
+      "GetTextExtentPoint32W",
+      "RoundRect",
+      "SelectObject",
+      "SetBkMode",
+      "SetTextCharacterExtra",
+      "SetTextColor"
+    ]
+  },
+  {
+    "name": "COMDLG32.dll",
+    "items": [
+      "ChooseColorW",
+      "ChooseFontW",
+      "GetOpenFileNameW"
+    ]
+  },
+  {
+    "name": "ADVAPI32.dll",
+    "items": [
+      "RegDeleteKeyValueW",
+      "RegGetValueW",
+      "RegSetKeyValueW"
     ]
   }
 ]

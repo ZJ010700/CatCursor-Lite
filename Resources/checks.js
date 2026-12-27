@@ -27,17 +27,26 @@ async function runChecks(mode) {
  }
  let x=innerWidth*.5,y=innerHeight*.5;
  const play=(a='',c='black',s=.55)=>input(x,y,c,s,a,0,120);
- for(const c of ['black','orange'])for(const s of [.55,.78,1.16]){
-    play('',c,s);await wait(120);check(CatRig.coat===c,'coat');
+ for(const c of ['black','orange','calico','ragdoll','tabby','siamese','abyssinian','blue'])for(const s of [.55,.78,1.16]){
+    play('',c,s);await wait(120);check(CatRig.coat===c,'coat');check(!ctx.isContextLost(),'context lost');
  }
  for(const a of ['left','right','both','scroll','drag','','drop']){
     x+=9;play(a);await wait(140);if(a==='drag')check(held&&yarn,'drag');
  }
  check(!held&&yarn,'drop');await wait(1000);check(!yarn,'fade');
  check(ctx.getImageData(0,0,canvas.width,canvas.height).data.some(v=>v),'blank');
+ input(x,y,'tabby',.78,'',0,0,true,30,1,true);
+ let draws=0,stamp=last;
+ const start=performance.now();
+ while(performance.now()-start<1000){
+    await new Promise(requestAnimationFrame);
+    if(stamp!==last){draws++;stamp=last;}
+ }
+ check(draws>0&&draws<=Math.ceil((performance.now()-start)*.03)+2,'30 fps cap '+draws);
+ check(lastMood&&yarnColor===1,'widget and yarn settings');
  stopCat();check(!cat&&!napTimer,'pause');play();
  await wait(16200);check(frozen&&cat.state==='sleep','sleep '+cat.state);
  const prev=last;x+=150;play();await wait(200);
  check(!frozen&&last>prev,'wake');
- post('ok coat size clicks roll drag drop fade visible pause sleep freeze wake');
+ post('ok 8 coats 3 sizes clicks roll drag drop fade visible 30fps-cap mood pause sleep freeze wake');
 }

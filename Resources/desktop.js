@@ -6,6 +6,7 @@ canvas.width = canvas.height = 300 * ratio;
 ctx.scale(ratio, ratio);
 let cat, last, lastMove, frame, reported;
 let cssX, cssY, lastInput = 0, sleeping = false;
+let limit=0, nextDraw=0, yarnColor=0, showWidget=false, lastMood='';
 let frameCount = 0, started = 0, worst = 0;
 let napTimer=0, frozen=false, economy=true;
 function wake(){
@@ -20,6 +21,8 @@ function wake(){
     frame=requestAnimationFrame(tick);
 }
 function tick(now) {
+    if(limit&&now+.5<nextDraw){frame=requestAnimationFrame(tick);return}
+    if(limit){const period=1000/limit;nextDraw=(!nextDraw||now-nextDraw>=period?now:nextDraw)+period;}
     // Reduce idle drawing only while asleep. Any input wakes up the next refresh.
     const rest = !yarn && now-lastInput>1000 && cat.state==='sleep';
     if (rest!==sleeping) {
@@ -47,6 +50,10 @@ function tick(now) {
     const dt = Math.min(rest ? .12 : .05, Math.max(.001, (now-last)/1000));
     last = now;
     const p = cat.update(dt, now);
+    if(showWidget){
+      const mood=held?'yarn':cat.state==='sleep'?'sleep':['sit','lieDown'].includes(cat.state)?'sit':now-lastInput<220?'play':'idle';
+      if(lastMood!==mood){lastMood=mood;webkit.messageHandlers.status.postMessage('mood '+mood)}
+    }
     // Keep the original world coordinates for the rig, but repaint only the cat.
     const x = Math.round(p.x)-150, y = Math.round(p.y)-190;
     if (x!==cssX || y!==cssY) {
@@ -67,7 +74,10 @@ function tick(now) {
         napTimer=setTimeout(()=>{napTimer=0;frame=requestAnimationFrame(tick)},78);
     } else frame = requestAnimationFrame(tick);
 }
-function input(x,y,coat,scale,action,dx,dy,save=true) {
+function input(x,y,coat,scale,action,dx,dy,save=true,fps=0,ball=0,widget=false) {
+    if (fps!==limit){limit=fps;nextDraw=0;frameCount=started=worst=0}
+    if(widget!==showWidget){lastMood='';showWidget=widget}
+    yarnColor=ball;
     const now = performance.now();
     economy=save;
     wake();
@@ -91,7 +101,7 @@ function input(x,y,coat,scale,action,dx,dy,save=true) {
     else if (action) cat.press(action,x,y,now);
 }
 function stopCat() {
-    cancelAnimationFrame(frame);
+    nextDraw=0;lastMood="";cancelAnimationFrame(frame);
     clearTimeout(napTimer);
     napTimer=0;
     frozen=reported=false;
@@ -160,6 +170,7 @@ function drawYarn(p,dt,now) {
     brush.clearRect(0,0,300,300);
     brush.save();
     brush.translate(-x,-y);
+    if(yarnColor)brush.filter='hue-rotate('+[0,302,165,95][yarnColor]+'deg)';
     yarn.draw(brush);
     brush.restore();
 }

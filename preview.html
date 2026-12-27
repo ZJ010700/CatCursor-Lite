@@ -33,6 +33,9 @@ footer a{color:inherit;text-decoration-thickness:1px;text-underline-offset:4px}
 @media(max-width:850px){label>span{display:none}nav{gap:9px}button{padding:9px 13px}.brand{font-size:20px}.brand small,footer span:last-child{display:none}}
 @media(max-width:630px){nav{flex-wrap:wrap;padding:12px 0}button{font-size:13px;padding:8px 11px}#guide{top:10%;padding:0 12px}p{font-size:13px}footer{font-size:12px;padding:12px 0}.brand{gap:7px}header button{font-size:13px}#plant,#rug{width:80px}}
 @media(max-height:540px){footer,#guide,#plant,#rug{display:none}nav,header{padding:6px 0}}
+nav{flex-wrap:wrap;gap:9px 24px;padding:12px 0}select{font:inherit;border:1px solid #d7d9cb;background:#fffdf8;color:#303530;border-radius:20px;padding:8px 12px}#coats{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-top:12px}#coats button{font-size:14px;padding:6px 10px}#coats button[aria-pressed=false]{background:#eeeee4}#coats i{box-shadow:0 0 0 1px #3332}#coats i{background:var(--c)}
+@media(max-width:680px){#coats{gap:4px}#coats button{padding:5px 8px;font-size:12px}nav{gap:5px 10px;padding:6px 0}select{padding:6px;font-size:12px}#guide{display:none}}
+@media(max-height:540px){footer{display:none}#coats{margin-top:4px}#coats button{padding:4px 8px}nav{padding:5px}}
 </style>
 <main>
 <header><div class="brand"><svg viewBox="0 0 48 44" width="43" height="40" aria-hidden="true"><path fill="#242622" d="M4 21Q2 1 6 2L18 10Q24 8 30 10L42 2Q46 1 44 21C51 50-3 50 4 21Z"/><g fill="#f5bf49"><ellipse cx="16" cy="25" rx="4.2" ry="5"/><ellipse cx="32" cy="25" rx="4.2" ry="5"/></g></svg>猫猫光标<small>离线试玩</small></div><button id="pause">暂停动画</button></header>
@@ -51,11 +54,13 @@ footer a{color:inherit;text-decoration-thickness:1px;text-underline-offset:4px}
 <path d="M62 70Q84 48 104 72T145 72T186 72T224 72" stroke="#ecbb60" stroke-width="7" stroke-linecap="round" fill="none"/></g></svg>
 <canvas></canvas><div id="dot"></div>
 </section>
+<div id="coats" data-k="coat"><button data-v="black"><i style="--c:#161815"></i>黑猫</button><button data-v="orange"><i style="--c:#ea8d38"></i>橘猫</button><button data-v="calico"><i style="--c:linear-gradient(125deg,#f93 33%,white 33% 65%,#38313c 65%)"></i>三花猫</button><button data-v="ragdoll"><i style="--c:#b89e94"></i>布偶猫</button><button data-v="tabby"><i style="--c:#96765a"></i>狸花猫</button><button data-v="siamese"><i style="--c:#573d3c"></i>暹罗猫</button><button data-v="abyssinian"><i style="--c:#c4622d"></i>阿比西尼亚猫</button><button data-v="blue"><i style="--c:#667c99"></i>小蓝咪</button></div>
 <nav aria-label="试玩选项">
-<label><span>花色</span><div class="choices" data-k="coat"><button data-v="black"><i style="--c:#161815"></i>黑猫</button><button data-v="orange"><i style="--c:#ea8d38"></i>橘猫</button></div></label>
+
 <label><span>大小</span><div class="choices" data-k="size"><button data-v="0.55">小</button><button data-v="0.78">中</button><button data-v="1.16">大</button></div></label>
-<label><span>指针</span><div class="choices" data-k="mode"><button data-v="red"><i style="--c:#ff4737"></i>红</button><button data-v="blue"><i style="--c:#2386ff"></i>蓝</button><button data-v="system">系统</button></div></label>
-</nav>
+<label><span>指针</span><div class="choices" data-k="mode"><button data-v="red"><i style="--c:#ff4737"></i>红</button><button data-v="azure"><i style="--c:#2386ff"></i>蓝</button><button data-v="jade"><i style="--c:#0abc7e"></i>绿</button><button data-v="violet"><i style="--c:#9c4dfe"></i>紫</button><button data-v="system">系统</button></div></label>
+<select id="yarnOption" aria-label="毛线球"><option>金黄毛线球</option><option>珊瑚毛线球</option><option>蓝色毛线球</option><option>薄荷毛线球</option><option>关闭毛线球</option></select>
+<select id="fpsOption" aria-label="帧率上限"><option value="0">跟随屏幕</option><option value="30">30 FPS</option><option value="60">60 FPS</option><option value="90">90 FPS</option><option value="120">120 FPS</option><option value="144">144 FPS</option><option value="165">165 FPS</option><option value="240">240 FPS</option></select></nav>
 <footer><span>这里只在页面内生效。打开「猫猫光标.exe」让小猫跟到桌面。</span><span>动画来自 <a href="https://github.com/SpaceX-Vision/CatCursor">SpaceX-Vision / CatCursor</a> · MIT</span></footer>
 </main>
 <script>
@@ -66,10 +71,11 @@ const field=document.querySelector('#field'),dot=document.querySelector('#dot'),
 let options={coat:'black',size:'1.16',mode:'red'},x=0,y=0,startPoint=null,paused=false;
 function send(action='',dx=0,dy=0){
   if(paused)return;
-  input(x,y,options.coat,+options.size,action,dx,dy);
+  const idx=yarnOption.selectedIndex;
+  input(x,y,options.coat,+options.size,idx===4&&action==='drag'?'':action,dx,dy,true,+fpsOption.value,idx===4?0:idx);
   dot.hidden=held||options.mode==='system';
   dot.style.left=x+'px';dot.style.top=y+'px';
-  dot.style.color=options.mode==='blue'?'#2386ff':'#fa3025';
+  dot.style.color=({azure:'#2386ff',jade:'#0abc7e',violet:'#9c4dfe'})[options.mode]||'#fa3025';
   field.style.cursor=options.mode==='system'?'default':'none';
 }
 function refresh(){
@@ -107,6 +113,7 @@ pause.onclick=()=>{
 };
 function centerCat(){stopCat();x=field.clientWidth*.5;y=field.clientHeight*.61;startPoint=null;refresh()}
 window.addEventListener('resize',centerCat);
+fpsOption.onchange=yarnOption.onchange=refresh;
 centerCat();
 </script>
 </html>

@@ -15,7 +15,7 @@ if(!$Include){
 }
 function Run-Zig { & $Zig @args; if($LASTEXITCODE){throw 'Zig failed'} }
 $doc=Get-Content 'shell.html' -Raw -Encoding UTF8
-foreach($part in @('cat','yarn','desktop','checks')){
+foreach($part in @('cat','coats','yarn','desktop','checks')){
  $doc=$doc.Replace("/*$part*/",[IO.File]::ReadAllText("$root\Resources\$part.js"))
 }
 [IO.File]::WriteAllText("$build\index.html",$doc)

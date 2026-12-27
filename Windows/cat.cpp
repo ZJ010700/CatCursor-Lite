@@ -5,7 +5,7 @@ static HWND win;
 static HINSTANCE inst;
 static HANDLE parentGuard,active;
 static wchar_t base[MAX_PATH],logFile[MAX_PATH],exe[MAX_PATH],prefs[MAX_PATH];
-static bool testing,bench,closing,paused,ready,drawn,orange,dragging,pressed,eco=true,queued;
+static bool captureTest,testing,bench,closing,paused,ready,drawn,orange,dragging,pressed,eco=true,queued;
 static int tint=0,size=78,rc=0;
 static HHOOK hook;
 static NOTIFYICONDATAW tray={};
@@ -82,6 +82,8 @@ static HCURSOR dot(bool hidden,int color){
     int a=hidden||r>=12?0:r<5?255:(int)(17*(12-r));
     bool white=r<=1||(r>=3.5&&r<5);
     int red=white||!color?255:27,green=white?255:color?133:0,blue=white||color?255:0;
+    if(!white&&color==3){red=10;green=188;blue=126;}
+    if(!white&&color==4){red=156;green=77;blue=254;}
     pixels[y*w+x]=(DWORD(a)<<24)|((red*a/255)<<16)|((green*a/255)<<8)|(blue*a/255);
     if(a)bits[y*stride+x/8]&=~(128>>(x%8));
  }
@@ -90,12 +92,13 @@ static HCURSOR dot(bool hidden,int color){
  auto cursor=mask?CreateIconIndirect(&info):nullptr;DeleteObject(img);if(mask)DeleteObject(mask);
  return cursor;
 }
+#include "options.h"
 static void apply(){
  if(testing||!drawn)return;
  if(paused||tint==2){if(!restore())fail(L"无法恢复指针");return;}
  if(!parentGuard||WaitForSingleObject(parentGuard,0)!=WAIT_TIMEOUT){fail(L"指针保护进程未启动");return;}
  const DWORD ids[]={32512,32513,32514,32515,32516,32642,32643,32644,32645,32646,32648,32649,32650,32651};
- HCURSOR src=dot(dragging,tint);if(!src){fail(L"光点生成失败");return;}
+ HCURSOR src=dot(dragging&&ball!=4,tint);if(!src){fail(L"光点生成失败");return;}
  SetEvent(active);
  for(auto id:ids){
     HCURSOR item=CopyCursor(src);
@@ -141,8 +144,8 @@ static void send(POINT p,const wchar_t *action=L"",int dx=0,int dy=0){
  if(!PtInRect(&screen,p))layout();
  prevPt=p;
  wchar_t msg[256];
- swprintf(msg,256,L"[%.3f,%.3f,\"%ls\",%.2f,\"%ls\",%d,%d,%ls]",
-    (p.x-screen.left)*96./dpi,(p.y-screen.top)*96./dpi,orange?L"orange":L"black",size/100.,action,dx,dy,eco?L"true":L"false");
+ swprintf(msg,256,L"[%.3f,%.3f,\"%ls\",%.2f,\"%ls\",%d,%d,%ls,%d,%d,%ls]",
+    (p.x-screen.left)*96./dpi,(p.y-screen.top)*96./dpi,coats[breed],size/100.,action,dx,dy,eco?L"true":L"false",limits[fps],ball,widget?L"true":L"false");
  web->PostWebMessageAsJson(msg);
 }
 static void drop(POINT p){
@@ -152,16 +155,17 @@ static void drop(POINT p){
 static void move(){
  if(paused||!ready||testing)return;
  POINT p;GetCursorPos(&p);
+ if(widgetDrag){if(pressed)drop(p);return;}
  if(pressed){
    if(!(GetAsyncKeyState(VK_LBUTTON)&0x8000))drop(p);
-   else if(!dragging&&hypot(p.x-startPt.x,p.y-startPt.y)>=3){
+   else if(ball!=4&&!dragging&&hypot(p.x-startPt.x,p.y-startPt.y)>=3){
       dragging=true;apply();send(p,L"drag");
    }
  }
  if(p.x!=prevPt.x||p.y!=prevPt.y)send(p);
 }
 static LRESULT CALLBACK mouse(int n,WPARAM m,LPARAM l){
- if(n>=0&&!paused&&ready&&!closing){
+ if(n>=0&&!paused&&ready&&!closing&&!widgetDrag){
    if(m==WM_MOUSEMOVE){
      if(!queued)queued=PostMessage(win,MOVE,0,0);
    }else if(m==WM_LBUTTONDOWN||m==WM_LBUTTONUP||m==WM_RBUTTONDOWN||m==WM_MBUTTONDOWN||m==WM_MOUSEWHEEL||m==WM_MOUSEHWHEEL){
@@ -172,7 +176,7 @@ static LRESULT CALLBACK mouse(int n,WPARAM m,LPARAM l){
  return CallNextHookEx(nullptr,n,m,l);
 }
 static void input(WPARAM m,int delta){
- if(paused||!ready)return;
+ if(paused||!ready||widgetDrag)return;
  POINT p;GetCursorPos(&p);
  switch(m){
  case WM_LBUTTONDOWN: pressed=true;startPt=p;SetTimer(win,2,55,nullptr);send(p,L"left");break;
@@ -194,6 +198,7 @@ static void status(const wchar_t *s){
  POINT p;GetCursorPos(&p);
  if(!wcscmp(s,L"ready")){
    ready=true;
+   if(!testing&&manualPause){PostMessage(win,WM_TIMER,5,0);return;}
    if(testing){web->PostWebMessageAsString(bench?L"bench":L"test");return;}
    if(!paused){
      if(!hook)hook=SetWindowsHookExW(WH_MOUSE_LL,mouse,inst,0);
@@ -207,8 +212,13 @@ static void status(const wchar_t *s){
    if(first&&!paused){apply();tip(L"猫猫光标 · 轻量高刷");}
  }else if(!wcscmp(s,L"resize")){
    if(ready&&!paused&&!testing)send(p,dragging?L"drag":L"");
+ }else if(!wcsncmp(s,L"mood ",5)){
+   const wchar_t*k=s+5;
+   wcscpy(mood,!wcscmp(k,L"sleep")?L"睡着了":!wcscmp(k,L"play")?L"追光中":!wcscmp(k,L"yarn")?L"玩毛线球":!wcscmp(k,L"sit")?L"休息中":L"陪伴中");refreshBadge();
  }else if(!wcsncmp(s,L"ok ",3)&&testing){
-   logText(s);PostMessage(win,WM_CLOSE,0,0);
+   if(!bench){wchar_t report[240];swprintf(report,240,L"%ls | native widget pin resources OK | capture API %ls",s,captureTest?L"OK":L"unavailable");logText(report);}
+   else logText(s);
+   PostMessage(win,WM_CLOSE,0,0);
  }else if(!wcsncmp(s,L"fps ",4)){
    if(!paused&&!testing){wchar_t msg[120];swprintf(msg,120,L"猫猫光标 · 轻量版 · %ls",s);tip(msg);}
  }else if(!wcscmp(s,L"nap")||!wcscmp(s,L"wake")){
@@ -319,7 +329,7 @@ static void toggle(){
 static void settings(bool save){
  if(save){
    FILE *f=_wfopen(prefs,L"wb");if(!f)return;
-   fputs(orange?"orange\r\n":"black\r\n",f);fputs(size==55?"55\r\n":size==78?"78\r\n":"116\r\n",f);fputs(tint==0?"red\r\n":tint==1?"blue\r\n":"system\r\n",f);fputs(eco?"1\r\n":"0\r\n",f);fclose(f);
+   fputs(breed==1?"orange\r\n":"black\r\n",f);fputs(size==55?"55\r\n":size==78?"78\r\n":"116\r\n",f);fputs(tint==0?"red\r\n":tint==1?"blue\r\n":"system\r\n",f);fputs(eco?"1\r\n":"0\r\n",f);fclose(f);
  }else{
    FILE *f=_wfopen(prefs,L"rb");if(!f)return;
    char a[20]={},b[20]={};int s=78,e=1;
@@ -330,56 +340,27 @@ static void settings(bool save){
    fclose(f);
  }
 }
-static void popup(){
- if(testing||closing)return;
- HMENU m=CreatePopupMenu();
- auto add=[&](int id,const wchar_t *label,bool checked=false){AppendMenuW(m,id?(checked?MF_CHECKED:MF_STRING):MF_SEPARATOR,id,label);};
- add(1,L"黑猫",!orange);add(2,L"橘猫",orange);add(0,L"");
- add(3,L"小号",size==55);add(4,L"中号",size==78);add(5,L"大号",size==116);add(0,L"");
- add(6,L"红色光点",tint==0);add(7,L"蓝色光点",tint==1);add(8,L"保留系统指针",tint==2);add(0,L"");
- add(9,L"静止 15 秒后省电",eco);
- add(10,paused?L"恢复猫猫光标":L"暂停并恢复系统指针");add(11,L"使用说明与许可");add(12,L"退出");
- POINT pt;GetCursorPos(&pt);SetForegroundWindow(win);
- int cmd=TrackPopupMenu(m,TPM_RIGHTBUTTON|TPM_RETURNCMD|TPM_NONOTIFY,pt.x,pt.y,0,win,nullptr);
- PostMessage(win,WM_NULL,0,0);DestroyMenu(m);
- if(cmd<=0||closing)return;
- if(cmd==12){PostMessage(win,WM_CLOSE,0,0);return;}
- if(cmd==10){toggle();return;}
- if(cmd==11){
-   if(MessageBoxW(nullptr,L"移动鼠标让小猫追逐，单击挥爪，拖动玩毛线球。需要选字时可保留系统指针。\n\n双击托盘图标暂停或继续。暂停 3 秒后释放动画组件，恢复时将自动加载。\n\n启用省电时，静止约 15 秒后停在睡姿，移动即唤醒。\n\n基于 SpaceX-Vision/CatCursor · MIT\n是否查看许可文件？",title,MB_YESNO|MB_TOPMOST)==IDYES){
-      wchar_t file[MAX_PATH];swprintf(file,MAX_PATH,L"%ls\\Credits.txt",base);
-      DWORD n=0;void *data=resource(104,n);FILE*f=_wfopen(file,L"wb");
-      if(f){fwrite(data,1,n,f);fclose(f);ShellExecuteW(nullptr,L"open",file,nullptr,nullptr,SW_NORMAL);}
-   }
-   return;
- }
- int old=tint;
- if(cmd<=2)orange=cmd==2;
- else if(cmd<=5)size=cmd==3?55:cmd==4?78:116;
- else if(cmd<=8)tint=cmd-6;
- else if(cmd==9)eco=!eco;
- settings(true);
- if(!paused){if(old!=tint)apply();GetCursorPos(&pt);send(pt);}
-}
+#include "menu.h"
 static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
- if(m==taskbar&&taskbar!=0&&!testing){Shell_NotifyIconW(NIM_ADD,&tray);return 0;}
+ if(m==taskbar&&taskbar!=0&&!testing){Shell_NotifyIconW(NIM_ADD,&tray);refreshBadge(true);return 0;}
  switch(m){
  case WM_NCHITTEST:return HTTRANSPARENT;
  case WM_MOUSEACTIVATE:return MA_NOACTIVATE;
  case WM_ERASEBKGND:return 1;
- case WM_DISPLAYCHANGE:if(ctl&&!paused)layout(true);return 0;
+ case WM_DISPLAYCHANGE:if(ctl&&!paused)layout(true);refreshBadge(true);return 0;
  case WM_DPICHANGED:dpi=HIWORD(w);return 0;
  case TRAY:
    if(l==WM_RBUTTONUP)PostMessage(h,SHOWMENU,0,0);
    if(l==WM_LBUTTONDBLCLK)PostMessage(h,TOGGLE,0,0);
    return 0;
  case SHOWMENU:popup();return 0;
- case TOGGLE:toggle();return 0;
+ case TOGGLE:manualPause=!manualPause;syncPause();return 0;
  case CLICK:input(w,(int)l);return 0;
  case MOVE:queued=false;move();return 0;
  case WM_TIMER:
    if(w==2)move();
    if(w==3){KillTimer(win,3);if(paused)releaseRenderer();}
+   if(w==5)syncPause();
    if(w==4)fail(L"自测超时");
    return 0;
  case FAIL:
@@ -394,6 +375,9 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
      if(hook)UnhookWindowsHookEx(hook);
      restore();
      if(!testing)Shell_NotifyIconW(NIM_DELETE,&tray);
+     if(badge)DestroyWindow(badge);
+     if(badgeFont)DeleteObject(badgeFont);
+     if(extraIcon)DestroyIcon(extraIcon);
      releaseRenderer();release(root);release(target);release(dev);
      DestroyWindow(h);
    }
@@ -404,19 +388,40 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
 }
 static void init(){
  if(!startGuard()){fail(L"指针保护进程未启动");return;}
+   WNDCLASSW bw={};bw.lpfnWndProc=widgetProc;bw.hInstance=inst;bw.hCursor=LoadCursorW(nullptr,IDC_ARROW);bw.lpszClassName=L"CatCursorLite.Companion";RegisterClassW(&bw);
+   badge=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_LAYERED|WS_EX_NOACTIVATE,bw.lpszClassName,L"陪伴组件",WS_POPUP,0,0,1,1,nullptr,nullptr,inst,nullptr);
+   if(badge)SetLayeredWindowAttributes(badge,RGB(1,2,3),255,LWA_COLORKEY);
+
  if(!testing){
-   settings(false);
+   settings(false);breed=orange?1:0;
+   swprintf(ini,MAX_PATH,L"%ls\\companion.ini",base);storeOptions(false);
    tray.cbSize=sizeof(tray);tray.hWnd=win;tray.uID=1;tray.uFlags=NIF_ICON|NIF_MESSAGE|NIF_TIP;
    tray.hIcon=LoadIconW(inst,MAKEINTRESOURCEW(101));tray.uCallbackMessage=TRAY;
    wcscpy(tray.szTip,title);Shell_NotifyIconW(NIM_ADD,&tray);
+   refreshIcon();refreshBadge(true);
+   if(muteFull)SetTimer(win,5,650,nullptr);
    taskbar=RegisterWindowMessageW(L"TaskbarCreated");
  }else{
    SetTimer(win,4,44000,nullptr);
-   for(int i=0;i<3;i++){
-     HCURSOR cursor=dot(i==2,i==1);if(!cursor){fail(L"光点创建失败");return;}DestroyCursor(cursor);
+   if(!badge||!FindResourceW(inst,MAKEINTRESOURCEW(105),RT_DIALOG)){fail(L"widget/dialog");return;}
+   if(!bench){
+     tray.hIcon=LoadIconW(inst,MAKEINTRESOURCEW(101));
+     widget=true;breed=2;pin=true;refreshBadge(true);
+     if(!(GetWindowLongW(badge,GWL_EXSTYLE)&WS_EX_TRANSPARENT)){fail(L"pin");return;}
+     pin=false;refreshBadge(true);widget=false;refreshBadge();breed=0;
+     if(GetWindowLongW(badge,GWL_EXSTYLE)&WS_EX_TRANSPARENT){fail(L"drag");return;}
+   }
+   for(int i=0;i<5;i++){
+     HCURSOR cursor=dot(i==2,i);if(!cursor){fail(L"光点创建失败");return;}DestroyCursor(cursor);
    }
  }
  if(!SetLayeredWindowAttributes(win,0,255,LWA_ALPHA)){fail(L"透明窗口不可用");return;}
+ if(excludeCapture)privacy();
+ if(testing&&!bench){
+   BOOL a=SetWindowDisplayAffinity(win,0x11),b=SetWindowDisplayAffinity(badge,0x11);
+   SetWindowDisplayAffinity(win,0);SetWindowDisplayAffinity(badge,0);
+   captureTest=a&&b;
+ }
  TRY(DCompositionCreateDevice2(nullptr,guid(L"{C37EA93A-E7AA-450D-B16F-9746CB0407F3}"),(void**)&dev));
  TRY(dev->CreateTargetForHwnd(win,TRUE,&target));
  TRY(dev->CreateVisual(&root));TRY(target->SetRoot(root));
